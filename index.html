@@ -270,6 +270,7 @@ async function init(){
   setNotice(LOCAL_NOTE);
   renderList();
   if(restored) toast('Đã tự khôi phục sổ từ bản lưu dự phòng');
+  ghStart();
 }
 function renderViewbar(){
   const vb=$('#viewbar'); if(!S.isGuest){ vb.replaceChildren(); return; }
@@ -302,6 +303,7 @@ function saveLocal(){
     const old=(await idbKeys()).filter(k=>String(k).startsWith('snap-')).sort().reverse().slice(14);
     for(const k of old) await idbDel(k);
   }catch(e){} })();
+  ghSchedule();
 }
 async function latestMirror(){
   try{ const m=await idbGet('books'); if(m&&m.books&&m.books.length) return m; }catch(e){}
@@ -309,6 +311,121 @@ async function latestMirror(){
     for(const k of ks){ const m=await idbGet(k); if(m&&m.books&&m.books.length) return m; } }catch(e){}
   return null;
 }
+/* ---------- tự chép lên kho GitHub riêng (lưu lâu dài, đổi máy không mất) ---------- */
+const GH={repo:'HongBichDo/so-doc-sach-du-lieu',api:'https://api.github.com'};
+const GK_TOK='sds-gh-token',GK_HASH='sds-gh-hash',GK_SHA='sds-gh-sha',GK_AT='sds-gh-at';
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v);}catch(e){return d;}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
+const ghTok=()=>lsGet(GK_TOK,'');
+const hstr=s=>{let a=5381,b=52711;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=((a<<5)+a)^c;b=((b<<5)+b)^c;}return (a>>>0).toString(36)+(b>>>0).toString(36)+s.length;};
+function b64(str){ const u=new TextEncoder().encode(str); let s=''; for(let i=0;i<u.length;i+=8192) s+=String.fromCharCode.apply(null,u.subarray(i,i+8192)); return btoa(s); }
+function unb64(x){ const s=atob(String(x).replace(/\s/g,'')); const u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return new TextDecoder().decode(u); }
+S.gh={state:'idle',msg:''}; let ghBusy=false, ghAgain=false, ghTimer=null, ghLastPull=0, ghUI=null;
+function ghStat(state,msg){ S.gh={state,msg:msg||''}; if(ghUI) ghUI(); }
+async function ghFetch(method,path,body){
+  const r=await fetch(GH.api+'/repos/'+GH.repo+path,{method,cache:'no-store',headers:Object.assign({'Authorization':'Bearer '+ghTok(),'Accept':'application/vnd.github+json'},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined});
+  if(!r.ok){ const e=new Error('gh '+r.status); e.status=r.status; try{ e.body=await r.json(); }catch(_){} throw e; }
+  return r.status===204?null:r.json();
+}
+function ghError(e){
+  const s=e&&e.status; let m;
+  if(s===401) m='Mã kết nối không còn dùng được. Hãy tạo mã mới và dán lại.';
+  else if(s===403||s===429) m='GitHub đang giới hạn tốc độ. Sổ sẽ tự thử lại sau, không mất gì.';
+  else if(s===404) m='Không thấy kho dữ liệu, hoặc mã chưa có quyền với kho đó.';
+  else if(!navigator.onLine||(e&&e.name==='TypeError')) m='Chưa có mạng. Sổ vẫn lưu trên máy và sẽ chép lên khi có mạng.';
+  else m='Chưa chép lên GitHub được. Sổ vẫn an toàn trên máy, lần sau sẽ thử lại.';
+  ghStat('err',m); if(s===403||s===429) ghSchedule(120000);
+}
+function ghSchedule(d){ if(!ghTok()||S.demo) return; clearTimeout(ghTimer); ghTimer=setTimeout(()=>ghSync(false),d==null?2500:d); }
+async function ghSync(full){
+  if(!ghTok()||S.demo) return; if(ghBusy){ ghAgain=true; return; } ghBusy=true;
+  try{ ghStat('busy','Đang đồng bộ…'); if(full){ await ghPull(); ghLastPull=Date.now(); } await ghPush(); lsSet(GK_AT,Date.now()); ghStat('ok'); }
+  catch(e){ ghError(e); }
+  ghBusy=false; if(ghAgain){ ghAgain=false; ghSchedule(1500); }
+}
+function mergePrefs(r){
+  r=normPrefs(r); const l=S.prefs; const log={...r.log}; for(const k in l.log) log[k]=Math.max(Number(l.log[k])||0,Number(log[k])||0);
+  const isDef=JSON.stringify(l.remind)===JSON.stringify(defPrefs().remind);
+  S.prefs=normPrefs({remind:isDef?r.remind:l.remind,log});
+}
+async function ghPull(){
+  const tree=await ghFetch('GET','/git/trees/main?recursive=1'); const sm=lsGet(GK_SHA,{}), hm=lsGet(GK_HASH,{}); let changed=false;
+  for(const f of tree.tree){
+    if(f.type!=='blob') continue;
+    const m=/^books\/([\w-]+)\.json$/.exec(f.path); const isP=f.path==='prefs.json'; if(!m&&!isP) continue;
+    if(sm[f.path]===f.sha) continue;
+    const blob=await ghFetch('GET','/git/blobs/'+f.sha); let r; try{ r=JSON.parse(unb64(blob.content)); }catch(e){ continue; }
+    if(!r||typeof r!=='object') continue;
+    if(isP){ mergePrefs(r); delete hm.prefs; sm[f.path]=f.sha; changed=true; continue; }
+    const id=m[1]; const i=S.books.findIndex(x=>x.id===id); const l=i>=0?S.books[i]:null;
+    if(r.deleted){
+      if(l&&(l.updatedAt||0)<=(r.updatedAt||0)){ S.books.splice(i,1); delete hm[id]; changed=true; } else if(l) delete hm[id];
+      sm[f.path]=f.sha; continue;
+    }
+    r.notes=r.notes||[]; r.id=id;
+    if(!l||(r.updatedAt||0)>(l.updatedAt||0)){ if(l) S.books[i]=r; else S.books.push(r); hm[id]=hstr(JSON.stringify(r)); changed=true; }
+    else if(JSON.stringify(l)===JSON.stringify(r)) hm[id]=hstr(JSON.stringify(l));
+    else delete hm[id];
+    sm[f.path]=f.sha;
+  }
+  lsSet(GK_SHA,sm); lsSet(GK_HASH,hm);
+  if(changed){ saveLocal(); renderTabs(); renderList(); renderDaily(); }
+}
+async function ghPush(){
+  const hm=lsGet(GK_HASH,{}), sm=lsGet(GK_SHA,{});
+  const put=async(path,obj,msg)=>{
+    const body={message:msg,content:b64(JSON.stringify(obj)),branch:'main'}; if(sm[path]) body.sha=sm[path];
+    let res;
+    try{ res=await ghFetch('PUT','/contents/'+path,body); }
+    catch(e){ if(e.status===409||e.status===422){ const cur=await ghFetch('GET','/contents/'+path+'?ref=main'); body.sha=cur.sha; res=await ghFetch('PUT','/contents/'+path,body); } else throw e; }
+    sm[path]=res.content.sha; lsSet(GK_SHA,sm);
+  };
+  const cur={}; for(const b of S.books){ if(!/^[\w-]+$/.test(b.id||'')||/^demo/.test(b.id)) continue; const s=JSON.stringify(b); cur[b.id]={b,h:hstr(s)}; }
+  const todo=Object.keys(cur).filter(id=>hm[id]!==cur[id].h); let n=0;
+  for(const id of todo){ ghStat('busy','Đang chép '+(++n)+'/'+todo.length+'…'); await put('books/'+id+'.json',cur[id].b,'Cập nhật: '+String(cur[id].b.title||id).slice(0,60)); hm[id]=cur[id].h; lsSet(GK_HASH,hm); }
+  for(const id of Object.keys(hm)){ if(id==='prefs'||cur[id]) continue; await put('books/'+id+'.json',{id,deleted:true,updatedAt:Date.now()},'Xoá: '+id); delete hm[id]; lsSet(GK_HASH,hm); }
+  const ps=JSON.stringify(S.prefs), hp=hstr(ps); if(hm.prefs!==hp){ await put('prefs.json',S.prefs,'Cập nhật nhắc đọc'); hm.prefs=hp; lsSet(GK_HASH,hm); }
+}
+async function ghConnect(tok){
+  try{ localStorage.setItem(GK_TOK,JSON.stringify(tok)); }catch(e){}
+  try{
+    const repo=await ghFetch('GET',''); if(repo.permissions&&repo.permissions.push===false) throw Object.assign(new Error('ro'),{status:404});
+  }catch(e){ try{ localStorage.removeItem(GK_TOK); }catch(_){} ghError(e); return false; }
+  lsSet(GK_SHA,{}); lsSet(GK_HASH,{}); await ghSync(true); return S.gh.state==='ok';
+}
+function ghStart(){
+  if(!ghTok()) return; ghSync(true);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&Date.now()-ghLastPull>60000) ghSync(true); });
+  window.addEventListener('online',()=>ghSchedule(1000));
+}
+function ghSection(){
+  const box=h('div',null,h('h2',null,'Lưu an toàn trên GitHub'));
+  const body=h('div',null); box.append(body);
+  const draw=()=>{
+    body.replaceChildren();
+    if(ghTok()){
+      const at=lsGet(GK_AT,0);
+      const st=S.gh.state==='err'?S.gh.msg:S.gh.state==='busy'?S.gh.msg:('Đã kết nối. Mỗi lần lưu sách, sổ tự chép lên kho riêng của bạn trên GitHub'+(at?'. Lần chép gần nhất: '+new Date(at).toLocaleString('vi-VN')+'.':'.'));
+      const now=h('button',{type:'button',class:'btn pri'},'Đồng bộ ngay'); now.onclick=()=>ghSync(true);
+      const off=h('button',{type:'button',class:'link'},'Ngắt kết nối trên máy này'); off.onclick=()=>{ try{ localStorage.removeItem(GK_TOK); }catch(e){} draw(); toast('Đã ngắt. Dữ liệu trên GitHub vẫn còn.'); };
+      body.append(h('p',{class:'sub'},st),h('div',{class:'actions',style:'margin-top:0'},now),off);
+    } else {
+      const inp=h('input',{type:'password',placeholder:'Dán mã kết nối vào đây',autocomplete:'off',autocapitalize:'off',spellcheck:false});
+      const go=h('button',{type:'button',class:'btn pri'},'Kết nối');
+      go.onclick=async()=>{ const t=inp.value.trim(); if(!t){ toast('Hãy dán mã vào ô trước.'); return; } go.disabled=true; go.textContent='Đang kết nối…'; const ok=await ghConnect(t); go.disabled=false; go.textContent='Kết nối'; if(ok){ toast('Đã kết nối GitHub'); renderTabs(); renderList(); draw(); } else toast(S.gh.msg||'Chưa kết nối được.'); };
+      body.append(h('p',{class:'sub'},'Chép sổ lên một kho riêng trên GitHub của bạn để đổi máy hoặc xoá trình duyệt vẫn không mất. Chỉ cần làm một lần. Trên máy mới, dán lại mã này là sách tự về.'),
+        h('ol',{class:'sub',style:'padding-left:20px;line-height:1.6'},
+          h('li',null,'Mở github.com/settings/personal-access-tokens/new (nên dùng máy tính).'),
+          h('li',null,'Đặt tên "so-doc-sach", chọn hạn "No expiration" (không hết hạn).'),
+          h('li',null,'Repository access: chọn "Only select repositories", rồi chọn so-doc-sach-du-lieu.'),
+          h('li',null,'Permissions → Repository permissions → Contents: chọn "Read and write".'),
+          h('li',null,'Bấm Generate token, chép mã, gửi cho mình qua tin nhắn rồi dán vào ô dưới.')),
+        inp,h('div',{class:'actions',style:'margin-top:12px'},go));
+    }
+  };
+  ghUI=()=>{ if(!document.body.contains(body)){ ghUI=null; return; } draw(); }; draw(); return box;
+}
+
 const LOCAL_NOTE='Sổ tự động lưu trên máy này.';
 function setNotice(t,extra){ const n=$('#notice'); n.replaceChildren(); if(t) n.append(h('div',{class:'notice'},t,extra?h('div',{style:'margin-top:8px'},extra):null)); }
 
@@ -700,7 +817,7 @@ function openBackup(){
     }catch(e){ toast('Nội dung này chưa đúng dạng, kiểm tra lại nhé.'); }
   };
   const snapBox=h('div',null);
-  openSheet(backBtn(),h('h1',{class:'d-title'},'Sao lưu và khôi phục'),
+  openSheet(backBtn(),h('h1',{class:'d-title'},'Sao lưu và khôi phục'),ghSection(),
     h('div',{class:'notice'},'Sổ đã tự lưu mỗi lần có thay đổi, và giữ thêm bản chụp mỗi ngày trong 14 ngày gần nhất. Không cần làm gì thêm. Phần dưới chỉ dùng khi muốn mang sổ sang máy khác.'),
     h('p',{class:'sub'},'Bản sao lưu là một đoạn chữ chứa toàn bộ sổ. Hãy chép rồi dán vào Ghi chú, hoặc gửi cho chính mình qua tin nhắn.'),
     out,h('div',{class:'actions',style:'margin-top:12px'},copy),
