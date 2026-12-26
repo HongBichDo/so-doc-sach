@@ -181,6 +181,8 @@ function toast(msg){
   const t=h('div',{class:'toast',role:'status'},msg);
   document.body.append(t); setTimeout(()=>t.remove(),2600);
 }
+const GSEP=' / ';
+const genresOf=b=>String(b&&b.genre||'').split(GSEP).map(x=>x.trim()).filter(Boolean);
 function starsText(n){ const f=h('span',{class:'stars','aria-label':String(n).replace('.',',')+' trên 5 sao'});
   for(let i=1;i<=5;i++) f.append(h('span',{class:n>=i?'':(n===i-0.5?'half':'off')},'★'));
   f.append(h('span',{class:'rnum'},String(n).replace('.',','))); return f; }
@@ -486,7 +488,7 @@ function renderList(){
   ys.replaceChildren(h('option',{value:'all'},'Mọi năm'),...years.map(y=>h('option',{value:y},'Năm '+y)));
   ys.value=years.includes(cur)?cur:'all'; S.year=ys.value;
 
-  const genres=[...new Set(S.books.map(b=>(b.genre||'').trim()).filter(Boolean))].sort((a,c)=>a.localeCompare(c,'vi'));
+  const genres=[...new Set(S.books.flatMap(genresOf))].sort((a,c)=>a.localeCompare(c,'vi'));
   const gs=$('#genre');
   gs.replaceChildren(h('option',{value:'all'},'Mọi thể loại'),...genres.map(g=>h('option',{value:g},g)));
   gs.value=genres.includes(S.genre)?S.genre:'all'; S.genre=gs.value;
@@ -499,7 +501,7 @@ function renderList(){
 
   const q=S.q.trim().toLowerCase();
   const items=S.books.filter(b=>
-    (S.tab==='all'||b.status===S.tab)&&(S.year==='all'||bookYear(b)===S.year)&&(S.genre==='all'||(b.genre||'').trim()===S.genre)&&
+    (S.tab==='all'||b.status===S.tab)&&(S.year==='all'||bookYear(b)===S.year)&&(S.genre==='all'||genresOf(b).includes(S.genre))&&
     (!q||[b.title,b.author,b.publisher,b.genre,b.memo,...(b.notes||[]).map(n=>n.text)].join(' ').toLowerCase().includes(q))
   ).sort((a,b)=>sortKey(b).localeCompare(sortKey(a)));
 
@@ -519,7 +521,7 @@ function renderList(){
       h('p',{class:'a'},[b.author,b.publisher].filter(Boolean).join(' · ')||'Chưa có tác giả'),
       h('div',{class:'meta'},
         h('span',{class:'chip'+(b.status==='done'?' doc':'')},STATUS[b.status]||''),
-        b.genre?h('span',{class:'chip'},b.genre):null,
+        ...genresOf(b).map(g=>h('span',{class:'chip'},g)),
         b.rating?starsText(b.rating):null,
         b.start||b.end?h('span',null,[fmtDate(b.start),fmtDate(b.end)].filter(Boolean).join(' → ')):null,
         nq?h('span',null,nq+' ghi chú'):null)))));
@@ -544,7 +546,7 @@ function refreshDetail(){
 function drawDetail(){
   const b=S.books.find(x=>x.id===S.openId); if(!b){ closeSheet(); return; }
   const notes=(b.notes||[]).slice().sort((a,c)=>(c.at||0)-(a.at||0));
-  const facts=[['Tình trạng',STATUS[b.status]],['Thể loại',b.genre],['Nhà xuất bản',b.publisher],['Bắt đầu đọc',fmtDate(b.start)],['Đọc xong',fmtDate(b.end)]].filter(f=>f[1]);
+  const facts=[['Tình trạng',STATUS[b.status]],['Thể loại',genresOf(b).join(' · ')],['Nhà xuất bản',b.publisher],['Bắt đầu đọc',fmtDate(b.start)],['Đọc xong',fmtDate(b.end)]].filter(f=>f[1]);
   let kind='quote';
   const ta=h('textarea',{placeholder:'Chép câu trích hoặc điều rút ra được…','aria-label':'Nội dung ghi chú'});
   const pg=h('input',{type:'text',inputmode:'numeric',placeholder:'Trang (không bắt buộc)','aria-label':'Số trang'});
@@ -600,15 +602,17 @@ function openForm(book){
   const title=h('input',{type:'text',value:b.title,placeholder:'Ví dụ: Nhà giả kim',autocomplete:'off'});
   const author=h('input',{type:'text',value:b.author,autocomplete:'off'});
   const GENRES=['Tiểu thuyết','Văn học Việt Nam','Văn học nước ngoài','Truyện ngắn','Thơ','Tản văn, tuỳ bút','Kỹ năng sống','Tâm lý học','Kinh doanh','Quản lý dự án','Công nghệ','Lịch sử','Khoa học','Triết học','Tiểu sử, hồi ký','Sức khoẻ','Nghệ thuật','Du lịch','Giáo dục','Thiếu nhi','Truyện tranh'];
-  let gv=b.genre||'';
-  const used=[...new Set(S.books.map(x=>(x.genre||'').trim()).filter(Boolean))].filter(g=>!GENRES.includes(g));
-  const allG=[...GENRES,...used];
+  let gv=genresOf(b);
+  const used=[...new Set(S.books.flatMap(genresOf))].filter(g=>!GENRES.includes(g));
   const gchips=h('div',{class:'gchips'});
-  const gother=h('input',{type:'text',placeholder:'Thể loại khác: tự gõ',autocomplete:'off'});
-  const drawG=()=>gchips.replaceChildren(...allG.map(g=>h('button',{type:'button',class:'gchip'+(gv===g?' on':''),'aria-pressed':String(gv===g),onclick:()=>{ gv=(gv===g?'':g); gother.value=''; drawG(); }},g)));
-  gother.value=allG.includes(gv)?'':gv; gother.oninput=()=>{ gv=gother.value; drawG(); }; drawG();
-  const genre={get value(){ return gv; }};
-  const genreBox=h('div',null,gchips,gother);
+  const gother=h('input',{type:'text',placeholder:'Thể loại khác: tự gõ rồi bấm Thêm',autocomplete:'off'});
+  const drawG=()=>{ const allG=[...GENRES,...used,...gv.filter(g=>!GENRES.includes(g)&&!used.includes(g))];
+    gchips.replaceChildren(...allG.map(g=>{ const on=gv.includes(g); return h('button',{type:'button',class:'gchip'+(on?' on':''),'aria-pressed':String(on),onclick:()=>{ gv=on?gv.filter(x=>x!==g):[...gv,g]; drawG(); }},g); })); };
+  const addOther=()=>{ const t=gother.value.replace(/\s*\/\s*/g,' ').trim(); if(t&&!gv.includes(t)) gv=[...gv,t]; gother.value=''; drawG(); };
+  gother.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); addOther(); } };
+  drawG();
+  const genre={get value(){ return gv.join(GSEP); }};
+  const genreBox=h('div',null,gchips,h('div',{style:'display:flex;gap:8px'},gother,h('button',{type:'button',class:'btn',onclick:addOther},'Thêm')));
   const pub=h('input',{type:'text',value:b.publisher,autocomplete:'off'});
   const st=h('select',null,...Object.entries(STATUS).map(([k,v])=>h('option',{value:k,selected:b.status===k},v)));
   const start=h('input',{type:'date',value:b.start||''});
@@ -655,7 +659,7 @@ function openForm(book){
   openSheet(
     backBtn(isNew?closeSheet:drawDetail),
     h('h1',{class:'d-title'},isNew?'Thêm sách':'Sửa thông tin'),
-    ...f('Tên sách',title),...f('Tác giả',author),h('label',{class:'f'},'Thể loại (chạm để chọn)'),genreBox,...f('Nhà xuất bản',pub),...f('Tình trạng',st),
+    ...f('Tên sách',title),...f('Tác giả',author),h('label',{class:'f'},'Thể loại (chọn được nhiều)'),genreBox,...f('Nhà xuất bản',pub),...f('Tình trạng',st),
     h('div',{class:'grid2'},h('div',null,...f('Ngày bắt đầu',start)),h('div',null,...f('Ngày đọc xong',end))),
     h('label',{class:'f'},'Ảnh bìa'), prev, fileIn,
     h('label',{class:'f'},'Đánh giá'), pick,
@@ -678,7 +682,7 @@ function periodRange(kind,off){
 function openStats(kind='month',off=0){
   const pr=periodRange(kind,off);
   const items=S.books.filter(b=>b.status==='done'&&b.end&&b.end>=pr.from&&b.end<=pr.to).sort((a,c)=>c.end.localeCompare(a.end));
-  const by={}; for(const b of items){ const g=(b.genre||'').trim()||'Chưa ghi thể loại'; (by[g]=by[g]||[]).push(b); }
+  const by={}; for(const b of items){ const gl=genresOf(b); for(const g of (gl.length?gl:['Chưa ghi thể loại'])) (by[g]=by[g]||[]).push(b); }
   const gl=Object.entries(by).sort((a,c)=>c[1].length-a[1].length);
   const rated=items.filter(b=>b.rating); const avg=rated.length?(rated.reduce((n,b)=>n+b.rating,0)/rated.length).toFixed(1).replace('.',','):null;
   const kinds=[['week','Tuần'],['month','Tháng'],['year','Năm']];
@@ -697,7 +701,7 @@ function openStats(kind='month',off=0){
       gl.map(([g,arr])=>h('div',{class:'gl'},h('div',{class:'n'},h('span',null,g),h('b',null,arr.length+' cuốn')),h('div',{class:'bar'},h('i',{style:'width:'+Math.round(arr.length/items.length*100)+'%'})))),
       h('h2',null,'Những cuốn đã đọc'),
       items.map(b=>h('button',{class:'card',onclick:()=>openDetail(b.id)},
-        h('p',{class:'t'},b.title),h('p',{class:'a'},[b.author,b.genre].filter(Boolean).join(' · ')||' '),
+        h('p',{class:'t'},b.title),h('p',{class:'a'},[b.author,genresOf(b).join(', ')].filter(Boolean).join(' · ')||' '),
         h('div',{class:'meta'},h('span',null,'Xong '+fmtDate(b.end)),b.rating?starsText(b.rating):null)))
     ]:h('div',{class:'empty'},'Chưa có cuốn nào đọc xong trong khoảng này.'));
 }
