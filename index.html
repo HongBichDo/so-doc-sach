@@ -48,6 +48,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 .chip.doc{background:var(--accent);color:var(--accent-ink)}
 .stars{color:var(--star);letter-spacing:1px;white-space:nowrap}
 .stars .off{opacity:.3}
+.half{background:linear-gradient(90deg,var(--star) 50%,rgba(199,95,126,.3) 50%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+.rnum{color:var(--muted);font-size:.8em;margin-left:4px;letter-spacing:0}
+.ratingnum{font-size:15px;color:var(--muted);margin-left:8px;vertical-align:middle}
+.gchips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.gchip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-size:14px;color:var(--ink);cursor:pointer;font-family:inherit}
+.gchip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .empty{text-align:center;color:var(--muted);padding:48px 16px}
 .empty b{display:block;font-family:Lora,serif;font-size:20px;color:var(--ink);margin-bottom:6px}
 .fab{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);background:var(--accent);color:var(--accent-ink);border:0;border-radius:999px;padding:14px 22px;font-weight:600;box-shadow:0 14px 30px -12px rgba(36,73,59,.55);cursor:pointer;z-index:5}
@@ -80,6 +86,7 @@ h2{font-family:Lora,serif;font-size:20px;margin:24px 0 10px}
 label.f{display:block;font-size:14px;color:var(--muted);margin:14px 0 4px}
 .star-pick button{background:none;border:0;font-size:34px;line-height:1;color:var(--star);padding:2px 4px;cursor:pointer}
 .star-pick button.off{opacity:.3}
+.star-pick button.half{background:linear-gradient(90deg,var(--star) 50%,rgba(199,95,126,.3) 50%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;max-width:90vw}
 .notice{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--muted);margin-bottom:12px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -174,8 +181,9 @@ function toast(msg){
   const t=h('div',{class:'toast',role:'status'},msg);
   document.body.append(t); setTimeout(()=>t.remove(),2600);
 }
-function starsText(n){ const f=h('span',{class:'stars','aria-label':n+' trên 5 sao'});
-  for(let i=1;i<=5;i++) f.append(h('span',{class:i<=n?'':'off'},'★')); return f; }
+function starsText(n){ const f=h('span',{class:'stars','aria-label':String(n).replace('.',',')+' trên 5 sao'});
+  for(let i=1;i<=5;i++) f.append(h('span',{class:n>=i?'':(n===i-0.5?'half':'off')},'★'));
+  f.append(h('span',{class:'rnum'},String(n).replace('.',','))); return f; }
 
 /* ---------- lưu trữ ---------- */
 const S={books:[],tab:'all',q:'',year:'all',genre:'all',mode:'loading',openId:null};
@@ -591,9 +599,16 @@ function openForm(book){
   const f=(label,el)=>[h('label',{class:'f'},label),el];
   const title=h('input',{type:'text',value:b.title,placeholder:'Ví dụ: Nhà giả kim',autocomplete:'off'});
   const author=h('input',{type:'text',value:b.author,autocomplete:'off'});
-  const GENRES=['Tiểu thuyết','Văn học Việt Nam','Văn học nước ngoài','Truyện ngắn','Thơ','Tản văn, tuỳ bút','Kỹ năng sống','Tâm lý học','Kinh doanh','Quản lý dự án','Lịch sử','Khoa học','Triết học','Tiểu sử, hồi ký','Thiếu nhi','Truyện tranh'];
-  const dl=h('datalist',{id:'genre-list'},...GENRES.map(g=>h('option',{value:g})));
-  const genre=h('input',{type:'text',value:b.genre||'',list:'genre-list',placeholder:'Chọn gợi ý hoặc tự gõ',autocomplete:'off'});
+  const GENRES=['Tiểu thuyết','Văn học Việt Nam','Văn học nước ngoài','Truyện ngắn','Thơ','Tản văn, tuỳ bút','Kỹ năng sống','Tâm lý học','Kinh doanh','Quản lý dự án','Công nghệ','Lịch sử','Khoa học','Triết học','Tiểu sử, hồi ký','Sức khoẻ','Nghệ thuật','Du lịch','Giáo dục','Thiếu nhi','Truyện tranh'];
+  let gv=b.genre||'';
+  const used=[...new Set(S.books.map(x=>(x.genre||'').trim()).filter(Boolean))].filter(g=>!GENRES.includes(g));
+  const allG=[...GENRES,...used];
+  const gchips=h('div',{class:'gchips'});
+  const gother=h('input',{type:'text',placeholder:'Thể loại khác: tự gõ',autocomplete:'off'});
+  const drawG=()=>gchips.replaceChildren(...allG.map(g=>h('button',{type:'button',class:'gchip'+(gv===g?' on':''),'aria-pressed':String(gv===g),onclick:()=>{ gv=(gv===g?'':g); gother.value=''; drawG(); }},g)));
+  gother.value=allG.includes(gv)?'':gv; gother.oninput=()=>{ gv=gother.value; drawG(); }; drawG();
+  const genre={get value(){ return gv; }};
+  const genreBox=h('div',null,gchips,gother);
   const pub=h('input',{type:'text',value:b.publisher,autocomplete:'off'});
   const st=h('select',null,...Object.entries(STATUS).map(([k,v])=>h('option',{value:k,selected:b.status===k},v)));
   const start=h('input',{type:'date',value:b.start||''});
@@ -601,7 +616,9 @@ function openForm(book){
   st.onchange=()=>{ if(st.value==='done'&&!end.value) end.value=todayISO(); if(st.value==='reading'&&!start.value) start.value=todayISO(); };
   let rating=b.rating||0;
   const pick=h('div',{class:'star-pick',role:'group','aria-label':'Đánh giá'});
-  const drawPick=()=>pick.replaceChildren(...[1,2,3,4,5].map(i=>h('button',{type:'button',class:i<=rating?'':'off','aria-label':i+' sao',onclick:()=>{rating=(rating===i?0:i);drawPick();}},'★')));
+  const drawPick=()=>pick.replaceChildren(...[1,2,3,4,5].map(i=>h('button',{type:'button',class:rating>=i?'':(rating===i-0.5?'half':'off'),'aria-label':i+' sao',onclick:ev=>{
+    const rc=ev.currentTarget.getBoundingClientRect(); const left=ev.detail!==0&&(ev.clientX-rc.left)<rc.width/2; const v=left?i-0.5:i; rating=(rating===v?0:v); drawPick(); }},'★')),
+    h('span',{class:'ratingnum'},rating?String(rating).replace('.',','):'Chưa chấm'));
   drawPick();
   const priv=h('input',{type:'checkbox',checked:!!b.private});
   const oldId=b.coverId; let pending=null, removed=false;
@@ -638,7 +655,7 @@ function openForm(book){
   openSheet(
     backBtn(isNew?closeSheet:drawDetail),
     h('h1',{class:'d-title'},isNew?'Thêm sách':'Sửa thông tin'),
-    ...f('Tên sách',title),...f('Tác giả',author),...f('Thể loại',genre),dl,...f('Nhà xuất bản',pub),...f('Tình trạng',st),
+    ...f('Tên sách',title),...f('Tác giả',author),h('label',{class:'f'},'Thể loại (chạm để chọn)'),genreBox,...f('Nhà xuất bản',pub),...f('Tình trạng',st),
     h('div',{class:'grid2'},h('div',null,...f('Ngày bắt đầu',start)),h('div',null,...f('Ngày đọc xong',end))),
     h('label',{class:'f'},'Ảnh bìa'), prev, fileIn,
     h('label',{class:'f'},'Đánh giá'), pick,
