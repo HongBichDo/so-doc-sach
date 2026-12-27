@@ -143,6 +143,19 @@ body.ro #addBtn,body.ro #backupBtn,body.ro #shareBtn,body.ro #demoBtn{display:no
 .cnt{color:var(--muted);font-size:13px;margin:0 0 8px}
 #stat{display:none}
 body.inlib #stat{display:block}
+/* đồng bộ kiểu các khối ở màn hình chính */
+.dcard,.goalbox,.daily,.goalempty{background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:none}
+.dgrid{gap:12px;margin:4px 0 12px}
+.dcard{padding:14px 16px}
+.goalbox,.daily,.goalempty{margin:0 0 12px}
+.goalbox .bar,.daily .bar{background:#fff}
+.goalempty{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
+.goalempty .btn{background:#fff;color:var(--accent);border-color:var(--accent);padding:8px 14px;font-size:14px;white-space:nowrap}
+.daily .btn{padding:8px 14px;font-size:14px}
+.daily .btn:not(.pri){background:transparent;border-color:transparent;color:var(--muted);text-decoration:underline}
+.daily.off .btn{background:#fff;color:var(--accent);border-color:var(--accent);text-decoration:none}
+.sec{margin:24px 0 10px}
+.sumline{font-size:13px;color:var(--muted);margin:0 0 12px;padding:0 2px}
 </style>
 </head>
 <body>
@@ -609,7 +622,7 @@ function renderHome(){
     card(doneM.length,'đã đọc tháng '+mo,()=>goLib('done','all')),
     card(cnt('reading'),'đang đọc',()=>goLib('reading','all')),
     card(cnt('want'),'muốn đọc',()=>goLib('want','all'))));
-  d1.append(h('p',{class:'sub',style:'margin:0 0 12px'},'Bỏ dở '+cnt('dropped')+' · Bỏ qua '+cnt('skipped')+' · Tổng '+S.books.length+' cuốn trong sổ'));
+  d1.append(h('p',{class:'sumline'},'Bỏ dở '+cnt('dropped')+' · Bỏ qua '+cnt('skipped')+' · Tổng '+S.books.length+' cuốn trong sổ'));
   const tg=(S.prefs.goal&&S.prefs.goal.target)||0;
   if(tg>0){
     const n=doneY.length, left=tg-n, mLeft=12-mo+1;
@@ -617,7 +630,7 @@ function renderHome(){
       h('div',{class:'top'},h('b',null,'Mục tiêu năm '+y),S.ro?null:h('button',{class:'link',type:'button',onclick:openGoal},'Sửa')),
       h('div',{class:'gl',style:'margin-bottom:6px'},h('div',{class:'n'},h('span',null,'Đã đọc'),h('b',null,n+' / '+tg+' cuốn')),h('div',{class:'bar'},h('i',{style:'width:'+Math.min(100,Math.round(n/tg*100))+'%'}))),
       h('p',{class:'sub',style:'margin:0'},left<=0?'Đã đạt mục tiêu của năm, tuyệt vời!':'Còn '+left+' cuốn nữa. Khoảng '+Math.max(1,Math.ceil(left/mLeft))+' cuốn mỗi tháng trong thời gian còn lại là kịp.')));
-  } else if(!S.ro) d1.append(h('button',{class:'btn',type:'button',style:'margin-bottom:12px',onclick:openGoal},'Đặt mục tiêu đọc trong năm'));
+  } else if(!S.ro) d1.append(h('div',{class:'goalempty'},h('span',null,'Mục tiêu đọc năm '+y),h('button',{class:'btn',type:'button',onclick:openGoal},'Đặt mục tiêu')));
 
   const rd=S.books.filter(b=>b.status==='reading').sort((a,c)=>(c.start||'').localeCompare(a.start||''));
   if(rd.length){
