@@ -155,6 +155,10 @@ body.inlib #stat{display:block}
 .daily .btn:not(.pri){background:transparent;border-color:transparent;color:var(--muted);text-decoration:underline}
 .daily.off .btn{background:#fff;color:var(--accent);border-color:var(--accent);text-decoration:none}
 .sec{margin:24px 0 10px}
+.dgrid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px}
+.dgrid4 .dcard{padding:10px 8px;text-align:center}
+.dgrid4 .dcard .num{font-size:24px}
+.dgrid4 .dcard .lab{font-size:12px}
 .sumline{font-size:13px;color:var(--muted);margin:0 0 12px;padding:0 2px}
 .favon{color:var(--star);border-color:var(--star)}
 .sres{margin:8px 0 0}
@@ -504,7 +508,7 @@ function ghSection(){
   ghUI=()=>{ if(!document.body.contains(body)){ ghUI=null; return; } draw(); }; draw(); return box;
 }
 
-const LOCAL_NOTE='Sổ tự động lưu trên máy này.';
+const LOCAL_NOTE='';
 function setNotice(t,extra){ const n=$('#notice'); n.replaceChildren(); if(t) n.append(h('div',{class:'notice'},t,extra?h('div',{style:'margin-top:8px'},extra):null)); }
 
 /* ---------- xem thử bằng sách mẫu ---------- */
@@ -638,7 +642,11 @@ function renderHome(){
     card(doneM.length,'đã đọc tháng '+mo,()=>goLib('done','all')),
     card(cnt('reading'),'đang đọc',()=>goLib('reading','all')),
     card(cnt('want'),'muốn đọc',()=>goLib('want','all'))));
-  d1.append(h('p',{class:'sumline'},'Bỏ dở '+cnt('dropped')+' · Bỏ qua '+cnt('skipped')+' · Yêu thích '+S.books.filter(b=>b.fav).length+' · Tổng '+S.books.length+' cuốn trong sổ'));
+  d1.append(h('div',{class:'dgrid4'},
+    card(cnt('dropped'),'bỏ dở',()=>goLib('dropped','all')),
+    card(cnt('skipped'),'bỏ qua',()=>goLib('skipped','all')),
+    card(S.books.filter(b=>b.fav).length,'yêu thích',()=>goLib('fav','all')),
+    card(S.books.length,'tổng sách',()=>goLib('all','all'))));
   const tg=(S.prefs.goal&&S.prefs.goal.target)||0;
   if(tg>0){
     const n=doneY.length, left=tg-n, mLeft=12-mo+1;
