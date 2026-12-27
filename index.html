@@ -56,7 +56,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 .gchip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .empty{text-align:center;color:var(--muted);padding:48px 16px}
 .empty b{display:block;font-family:Lora,serif;font-size:20px;color:var(--ink);margin-bottom:6px}
-.fab{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);background:var(--accent);color:var(--accent-ink);border:0;border-radius:999px;padding:14px 22px;font-weight:600;box-shadow:0 14px 30px -12px rgba(36,73,59,.55);cursor:pointer;z-index:5}
+.fab{display:none;position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);background:var(--accent);color:var(--accent-ink);border:0;border-radius:999px;padding:14px 22px;font-weight:600;box-shadow:0 14px 30px -12px rgba(36,73,59,.55);cursor:pointer;z-index:5}
 .link{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;padding:8px 0;font-size:14px}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 16px;cursor:pointer;font-weight:500}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -119,6 +119,30 @@ body.ro #addBtn,body.ro #backupBtn,body.ro #shareBtn,body.ro #demoBtn{display:no
 .daily .acts{display:flex;gap:8px;flex-wrap:wrap}
 .daily.off{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+#app{padding-bottom:calc(env(safe-area-inset-bottom) + 110px)}
+#nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:flex-end;padding:6px 4px calc(env(safe-area-inset-bottom) + 6px);z-index:6}
+#nav button{flex:1;background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted);padding:4px 0;cursor:pointer;font-family:inherit}
+#nav button[aria-current=true]{color:var(--accent);font-weight:700}
+#nav svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#nav button.navadd{flex:none;width:54px;height:54px;margin:0 6px 4px;border-radius:50%;background:var(--accent);color:#fff;font-size:32px;line-height:1;justify-content:center;box-shadow:0 12px 24px -10px rgba(36,73,59,.6)}
+.screen[hidden]{display:none}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 10px}
+.dcard{background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:left;cursor:pointer;font-family:inherit}
+.dcard .num{font-family:Lora,serif;font-size:34px;font-weight:600;line-height:1.1;color:var(--accent)}
+.dcard .lab{font-size:13px;color:var(--muted)}
+.goalbox{border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
+.goalbox .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+.hscroll{display:flex;gap:12px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.hscroll::-webkit-scrollbar{display:none}
+.hbook{flex:none;width:98px;text-align:left;background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
+.hbook .cv{width:98px;height:142px;border-radius:8px;border:1px solid var(--line);object-fit:cover;background:var(--soft);display:flex;align-items:center;justify-content:center;padding:8px;font-family:Lora,serif;font-size:13px;text-align:center;color:var(--ink);overflow:hidden}
+.hbook .ht{font-size:13px;margin-top:6px;line-height:1.25;max-height:2.5em;overflow:hidden}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:20px 0 8px}
+.sec h2{margin:0}
+.sec .link{padding:0}
+.cnt{color:var(--muted);font-size:13px;margin:0 0 8px}
+#stat{display:none}
+body.inlib #stat{display:block}
 </style>
 </head>
 <body>
@@ -126,22 +150,35 @@ body.ro #addBtn,body.ro #backupBtn,body.ro #shareBtn,body.ro #demoBtn{display:no
   <header>
     <h1>Sổ đọc sách</h1>
     <p class="sub" id="stat">Đang mở sổ…</p>
-    <div class="btnrow"><button class="btn" id="statsBtn">Thống kê</button><button class="btn" id="quotesBtn">Câu hay</button><button class="btn" id="shareBtn">Chia sẻ</button></div>
+    <button class="btn" id="shareBtn" hidden>Chia sẻ</button>
   </header>
   <div id="hint"></div>
   <div id="viewbar"></div>
   <div id="notice"></div>
-  <div id="daily"></div>
-  <div class="tabs" id="tabs"></div>
-  <div class="row">
-    <input type="search" id="q" placeholder="Tìm tên sách, tác giả, câu trích…" aria-label="Tìm sách">
-    <select id="year" aria-label="Lọc theo năm" style="max-width:150px"></select>
-  </div>
-  <div class="row"><select id="genre" aria-label="Lọc theo thể loại"></select></div>
-  <div id="list"></div>
-  <div style="text-align:center;margin-top:20px"><button class="link" id="backupBtn">Sao lưu và khôi phục</button> · <button class="link" id="demoBtn">Xem thử với sách mẫu</button></div>
+  <section class="screen" id="homeView">
+    <div id="dash1"></div>
+    <div id="daily"></div>
+    <div id="dash2"></div>
+    <div style="text-align:center;margin-top:24px"><button class="link" id="backupBtn">Sao lưu và khôi phục</button> · <button class="link" id="demoBtn">Xem thử với sách mẫu</button></div>
+  </section>
+  <section class="screen" id="libView" hidden>
+    <div class="tabs" id="tabs"></div>
+    <div class="row">
+      <input type="search" id="q" placeholder="Tìm tên sách, tác giả, câu trích…" aria-label="Tìm sách">
+      <select id="year" aria-label="Lọc theo năm" style="max-width:150px"></select>
+    </div>
+    <div class="row"><select id="genre" aria-label="Lọc theo thể loại"></select></div>
+    <div id="list"></div>
+    <div id="more" style="text-align:center"></div>
+  </section>
 </div>
-<button class="fab" id="addBtn">+ Thêm sách</button>
+<nav id="nav" aria-label="Chuyển màn hình">
+  <button type="button" data-s="home" aria-current="true"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Trang chủ</button>
+  <button type="button" data-s="lib"><svg viewBox="0 0 24 24"><path d="M5 4h4v16H5zM11 4h4v16h-4zM17.5 5l3 .8-3.6 14.4-3-.8z"/></svg>Tất cả sách</button>
+  <button type="button" class="navadd" id="addBtn" aria-label="Thêm sách">+</button>
+  <button type="button" id="statsBtn"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>Thống kê</button>
+  <button type="button" id="quotesBtn"><svg viewBox="0 0 24 24"><path d="M5 18v-5a5 5 0 015-5M13 18v-5a5 5 0 015-5M5 18h5v-5H5zM13 18h5v-5h-5z"/></svg>Câu hay</button>
+</nav>
 <div class="sheet" id="sheet" hidden><div class="in" id="sheetIn"></div></div>
 
 <script>
@@ -194,8 +231,8 @@ function starsText(n){ const f=h('span',{class:'stars','aria-label':String(n).re
 const S={books:[],tab:'all',q:'',year:'all',genre:'all',mode:'loading',openId:null};
 let dbCol=null, dbRoot=null, assetsNS=null, prefRef=null;
 const PL='so-doc-sach-prefs-v1';
-const defPrefs=()=>({remind:{on:false,time:'21:00',goal:20},log:{}});
-const normPrefs=x=>{const d=defPrefs();return {remind:{...d.remind,...((x&&x.remind)||{})},log:{...((x&&x.log)||{})}};};
+const defPrefs=()=>({remind:{on:false,time:'21:00',goal:20},log:{},goal:{target:0}});
+const normPrefs=x=>{const d=defPrefs();return {remind:{...d.remind,...((x&&x.remind)||{})},log:{...((x&&x.log)||{})},goal:{...d.goal,...((x&&x.goal)||{})}};};
 S.prefs=defPrefs(); S.sharedBooks=[]; S.myBooks=[]; S.view='mine'; let userNS=null; S.share={on:false}; const LS='so-doc-sach-v1';
 const chain={};
 function persist(b){
@@ -359,7 +396,7 @@ async function ghSync(full){
 function mergePrefs(r){
   r=normPrefs(r); const l=S.prefs; const log={...r.log}; for(const k in l.log) log[k]=Math.max(Number(l.log[k])||0,Number(log[k])||0);
   const isDef=JSON.stringify(l.remind)===JSON.stringify(defPrefs().remind);
-  S.prefs=normPrefs({remind:isDef?r.remind:l.remind,log});
+  S.prefs=normPrefs({remind:isDef?r.remind:l.remind,log,goal:(l.goal&&l.goal.target)?l.goal:r.goal});
 }
 async function ghPull(){
   const tree=await ghFetch('GET','/git/trees/main?recursive=1'); const sm=lsGet(GK_SHA,{}), hm=lsGet(GK_HASH,{}); let changed=false;
@@ -485,9 +522,10 @@ function stopDemo(){
 /* ---------- danh sách ---------- */
 function renderTabs(){
   const tabs=[['all','Tất cả'],['reading','Đang đọc'],['done','Đã đọc'],['want','Muốn đọc'],['dropped','Bỏ dở'],['skipped','Bỏ qua']];
-  $('#tabs').replaceChildren(...tabs.map(([k,l])=>h('button',{class:'tab','aria-pressed':String(S.tab===k),onclick:()=>{S.tab=k;renderTabs();renderList();}},l)));
+  $('#tabs').replaceChildren(...tabs.map(([k,l])=>h('button',{class:'tab','aria-pressed':String(S.tab===k),onclick:()=>{S.tab=k;S.limit=20;renderTabs();renderList();}},l)));
 }
-function renderList(){
+function renderLib(){
+  if(!S.limit) S.limit=20;
   const years=[...new Set(S.books.map(bookYear))].sort().reverse();
   const ys=$('#year'); const cur=S.year;
   ys.replaceChildren(h('option',{value:'all'},'Mọi năm'),...years.map(y=>h('option',{value:y},'Năm '+y)));
@@ -510,7 +548,7 @@ function renderList(){
     (!q||[b.title,b.author,b.publisher,b.genre,b.memo,...(b.notes||[]).map(n=>n.text)].join(' ').toLowerCase().includes(q))
   ).sort((a,b)=>sortKey(b).localeCompare(sortKey(a)));
 
-  const box=$('#list'); box.replaceChildren();
+  const box=$('#list'); box.replaceChildren(); $('#more').replaceChildren();
   if(S.tab==='want'&&!S.ro) box.append(h('button',{class:'btn',type:'button',style:'margin-bottom:12px',onclick:openBulkAdd},'+ Thêm nhanh nhiều cuốn'));
   if(!items.length){
     box.append(S.mode==='loading'?h('div',{class:'empty'},'Đang tải…'):
@@ -518,18 +556,85 @@ function renderList(){
         S.books.length?'Thử đổi bộ lọc hoặc từ khoá nhé.':(S.ro?'Chưa có cuốn nào được chia sẻ.':'Bấm "+ Thêm sách" để ghi cuốn đầu tiên.')));
     return;
   }
-  for(const b of items){
-    const nq=(b.notes||[]).length;
-    const cs=coverSrc(b);
-    box.append(h('button',{class:'card',onclick:()=>openDetail(b.id)},h('div',{class:'cardrow'},cs?thumb(cs):null,h('div',{class:'cb'},
-      h('p',{class:'t'},b.title||'(chưa đặt tên)'),
-      h('p',{class:'a'},[b.author,b.publisher].filter(Boolean).join(' · ')||'Chưa có tác giả'),
-      h('div',{class:'meta'},
-        h('span',{class:'chip'+(b.status==='done'?' doc':'')},STATUS[b.status]||''),
-        ...genresOf(b).map(g=>h('span',{class:'chip'},g)),
-        b.rating?starsText(b.rating):null,
-        b.start||b.end?h('span',null,[fmtDate(b.start),fmtDate(b.end)].filter(Boolean).join(' → ')):null,
-        nq?h('span',null,nq+' ghi chú'):null)))));
+  box.append(h('p',{class:'cnt'},items.length+' cuốn'));
+  for(const b of items.slice(0,S.limit)) box.append(bookCard(b));
+  const more=$('#more'); more.replaceChildren();
+  if(items.length>S.limit) more.append(h('button',{class:'btn',type:'button',style:'margin:6px 0 16px',onclick:()=>{S.limit+=20;renderLib();}},'Xem thêm ('+(items.length-S.limit)+' cuốn nữa)'));
+}
+function bookCard(b){
+  const nq=(b.notes||[]).length; const cs=coverSrc(b);
+  return h('button',{class:'card',onclick:()=>openDetail(b.id)},h('div',{class:'cardrow'},cs?thumb(cs):null,h('div',{class:'cb'},
+    h('p',{class:'t'},b.title||'(chưa đặt tên)'),
+    h('p',{class:'a'},[b.author,b.publisher].filter(Boolean).join(' · ')||'Chưa có tác giả'),
+    h('div',{class:'meta'},
+      h('span',{class:'chip'+(b.status==='done'?' doc':'')},STATUS[b.status]||''),
+      ...genresOf(b).map(g=>h('span',{class:'chip'},g)),
+      b.rating?starsText(b.rating):null,
+      b.start||b.end?h('span',null,[fmtDate(b.start),fmtDate(endDate(b))].filter(Boolean).join(' → ')):null,
+      nq?h('span',null,nq+' ghi chú'):null))));
+}
+/* ---------- màn hình chính + chuyển màn hình ---------- */
+function renderList(){ renderLib(); renderHome(); }
+function setScreen(k){
+  S.screen=k; document.body.classList.toggle('inlib',k==='lib'); $('#homeView').hidden=(k!=='home'); $('#libView').hidden=(k!=='lib');
+  document.querySelectorAll('#nav [data-s]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.s===k)));
+  if(k==='lib') renderLib(); else renderHome();
+  window.scrollTo(0,0);
+}
+function goLib(tab,year){ S.tab=tab; S.year=year||'all'; S.genre='all'; S.q=''; S.limit=20; $('#q').value=''; renderTabs(); setScreen('lib'); }
+function openGoal(){
+  const cur=(S.prefs.goal&&S.prefs.goal.target)||0;
+  const inp=h('input',{type:'number',min:'1',max:'999',inputmode:'numeric',value:cur||'',placeholder:'Ví dụ 24'});
+  const save=h('button',{class:'btn pri',type:'button'},'Lưu mục tiêu');
+  save.onclick=()=>{ const n=Math.round(Number(inp.value)); if(!(n>=1&&n<=999)){ toast('Hãy nhập số từ 1 đến 999.'); return; } S.prefs.goal={target:n}; savePrefs(); closeSheet(); toast('Đã đặt mục tiêu '+n+' cuốn mỗi năm'); };
+  const off=cur?h('button',{class:'link',type:'button',onclick:()=>{ S.prefs.goal={target:0}; savePrefs(); closeSheet(); }},'Bỏ mục tiêu'):null;
+  openSheet(backBtn(),h('h1',{class:'d-title'},'Mục tiêu đọc trong năm'),
+    h('p',{class:'sub'},'Bạn muốn đọc xong bao nhiêu cuốn trong một năm? Sổ sẽ cho thấy đã đạt được bao nhiêu và mỗi tháng nên đọc mấy cuốn.'),
+    h('label',{class:'f'},'Số cuốn mỗi năm'),inp,h('div',{class:'actions',style:'margin-top:14px'},save),off);
+}
+function renderHome(){
+  const d1=$('#dash1'), d2=$('#dash2'); if(!d1||!d2) return; d1.replaceChildren(); d2.replaceChildren();
+  if(S.mode==='loading'){ d1.append(h('div',{class:'empty'},'Đang mở sổ…')); return; }
+  if(!S.books.length){
+    d1.append(h('div',{class:'empty'},h('b',null,'Sổ còn trống'),S.ro?'Chưa có cuốn nào được chia sẻ.':'Bấm nút + ở giữa thanh dưới để ghi cuốn đầu tiên.'));
+    return;
+  }
+  const today=todayISO(), y=today.slice(0,4), ym=today.slice(0,7), mo=Number(ym.slice(5));
+  const cnt=k=>S.books.filter(b=>b.status===k).length;
+  const doneY=S.books.filter(b=>b.status==='done'&&(b.end||'').startsWith(y));
+  const doneM=doneY.filter(b=>b.end.startsWith(ym));
+  const card=(n,l,fn)=>h('button',{class:'dcard',type:'button',onclick:fn},h('div',{class:'num'},String(n)),h('div',{class:'lab'},l));
+  d1.append(h('div',{class:'dgrid'},
+    card(doneY.length,'đã đọc năm '+y,()=>goLib('done',y)),
+    card(doneM.length,'đã đọc tháng '+mo,()=>goLib('done','all')),
+    card(cnt('reading'),'đang đọc',()=>goLib('reading','all')),
+    card(cnt('want'),'muốn đọc',()=>goLib('want','all'))));
+  d1.append(h('p',{class:'sub',style:'margin:0 0 12px'},'Bỏ dở '+cnt('dropped')+' · Bỏ qua '+cnt('skipped')+' · Tổng '+S.books.length+' cuốn trong sổ'));
+  const tg=(S.prefs.goal&&S.prefs.goal.target)||0;
+  if(tg>0){
+    const n=doneY.length, left=tg-n, mLeft=12-mo+1;
+    d1.append(h('div',{class:'goalbox'},
+      h('div',{class:'top'},h('b',null,'Mục tiêu năm '+y),S.ro?null:h('button',{class:'link',type:'button',onclick:openGoal},'Sửa')),
+      h('div',{class:'gl',style:'margin-bottom:6px'},h('div',{class:'n'},h('span',null,'Đã đọc'),h('b',null,n+' / '+tg+' cuốn')),h('div',{class:'bar'},h('i',{style:'width:'+Math.min(100,Math.round(n/tg*100))+'%'}))),
+      h('p',{class:'sub',style:'margin:0'},left<=0?'Đã đạt mục tiêu của năm, tuyệt vời!':'Còn '+left+' cuốn nữa. Khoảng '+Math.max(1,Math.ceil(left/mLeft))+' cuốn mỗi tháng trong thời gian còn lại là kịp.')));
+  } else if(!S.ro) d1.append(h('button',{class:'btn',type:'button',style:'margin-bottom:12px',onclick:openGoal},'Đặt mục tiêu đọc trong năm'));
+
+  const rd=S.books.filter(b=>b.status==='reading').sort((a,c)=>(c.start||'').localeCompare(a.start||''));
+  if(rd.length){
+    d2.append(h('div',{class:'sec'},h('h2',null,'Đang đọc'),rd.length>6?h('button',{class:'link',type:'button',onclick:()=>goLib('reading','all')},'Xem tất cả'):null));
+    d2.append(h('div',{class:'hscroll'},...rd.slice(0,12).map(b=>{ const cs=coverSrc(b);
+      return h('button',{class:'hbook',type:'button',onclick:()=>openDetail(b.id)},cs?h('img',{class:'cv',src:cs,alt:'',loading:'lazy'}):h('div',{class:'cv'},b.title||'(chưa đặt tên)'),h('div',{class:'ht'},b.title||'(chưa đặt tên)')); })));
+  }
+  const rc=S.books.filter(b=>b.status==='done').sort((a,c)=>(c.end||'').localeCompare(a.end||'')).slice(0,5);
+  if(rc.length){
+    d2.append(h('div',{class:'sec'},h('h2',null,'Mới đọc xong'),h('button',{class:'link',type:'button',onclick:()=>goLib('done','all')},'Xem tất cả')));
+    d2.append(...rc.map(bookCard));
+  }
+  const by={}; for(const b of doneY){ for(const g of genresOf(b)) by[g]=(by[g]||0)+1; }
+  const top=Object.entries(by).sort((a,c)=>c[1]-a[1]).slice(0,5);
+  if(top.length){
+    d2.append(h('div',{class:'sec'},h('h2',null,'Thể loại hay đọc năm '+y),h('button',{class:'link',type:'button',onclick:()=>openStats('year',0)},'Chi tiết')));
+    d2.append(...top.map(([g,n])=>h('div',{class:'gl'},h('div',{class:'n'},h('span',null,g),h('b',null,n+' cuốn')),h('div',{class:'bar'},h('i',{style:'width:'+Math.round(n/top[0][1]*100)+'%'})))));
   }
 }
 
@@ -887,10 +992,11 @@ $('#demoBtn').onclick=startDemo;
 $('#statsBtn').onclick=()=>openStats();
 $('#quotesBtn').onclick=()=>openQuotes();
 $('#shareBtn').onclick=openShare;
-$('#q').addEventListener('input',e=>{S.q=e.target.value;renderList();});
-$('#genre').addEventListener('change',e=>{S.genre=e.target.value;renderList();});
-$('#year').addEventListener('change',e=>{S.year=e.target.value;renderList();});
-renderTabs(); renderList(); init();
+$('#q').addEventListener('input',e=>{S.q=e.target.value;S.limit=20;renderLib();});
+$('#genre').addEventListener('change',e=>{S.genre=e.target.value;S.limit=20;renderLib();});
+$('#year').addEventListener('change',e=>{S.year=e.target.value;S.limit=20;renderLib();});
+document.querySelectorAll('#nav [data-s]').forEach(b=>b.addEventListener('click',()=>setScreen(b.dataset.s)));
+renderTabs(); S.screen='home'; renderList(); init();
 })();
 </script>
 </body>
