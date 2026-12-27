@@ -173,7 +173,10 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const pad=n=>String(n).padStart(2,'0');
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());};
 const fmtDate=s=>{ if(!s) return ''; const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s); return m?`${m[3]}/${m[2]}/${m[1]}`:s; };
-const STATUS={reading:'Đang đọc',done:'Đã đọc',want:'Muốn đọc'};
+const STATUS={reading:'Đang đọc',done:'Đã đọc',want:'Muốn đọc',dropped:'Bỏ dở',skipped:'Bỏ qua'};
+const endWord=s=>s==='dropped'?'Ngày bỏ dở':s==='skipped'?'Ngày bỏ qua':'Ngày đọc xong';
+const endDate=b=>b.end||((b.status==='dropped'||b.status==='skipped')&&b.updatedAt?isoLocal(b.updatedAt):'');
+const isoLocal=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());};
 const bookYear=b=>{ const s=b.end||b.start||new Date(b.createdAt||Date.now()).toISOString(); return s.slice(0,4); };
 const sortKey=b=>(b.end||b.start||new Date(b.createdAt||0).toISOString());
 
@@ -464,6 +467,8 @@ function demoBooks(){
     B(7,'Sách mẫu về quản lý dự án','Tác giả mẫu','NXB mẫu','Quản lý dự án','want','','',0,185,[]),
     B(8,'Mắt biếc','Nguyễn Nhật Ánh','NXB Trẻ','Văn học Việt Nam','done',ago(80),ago(70),5,330,[N('g','lesson','Mẫu: có những người chỉ đi qua đời mình nhưng để lại rất nhiều.')]),
     B(9,'Cho tôi xin một vé đi tuổi thơ','Nguyễn Nhật Ánh','NXB Trẻ','Văn học Việt Nam','want','','',0,40,[]),
+    B(11,'Sách mẫu đọc dở','Tác giả mẫu','NXB mẫu','Kinh doanh','dropped',ago(30),ago(25),0,260,[]),
+    B(12,'Sách mẫu không đọc nữa','Tác giả mẫu','NXB mẫu','Tiểu thuyết','skipped','',ago(10),0,120,[]),
     B(10,'Hai số phận','Jeffrey Archer','NXB Văn Học','Tiểu thuyết','done',ago(220),ago(200),4,5,[])
   ];
 }
@@ -479,7 +484,7 @@ function stopDemo(){
 
 /* ---------- danh sách ---------- */
 function renderTabs(){
-  const tabs=[['all','Tất cả'],['reading','Đang đọc'],['done','Đã đọc'],['want','Muốn đọc']];
+  const tabs=[['all','Tất cả'],['reading','Đang đọc'],['done','Đã đọc'],['want','Muốn đọc'],['dropped','Bỏ dở'],['skipped','Bỏ qua']];
   $('#tabs').replaceChildren(...tabs.map(([k,l])=>h('button',{class:'tab','aria-pressed':String(S.tab===k),onclick:()=>{S.tab=k;renderTabs();renderList();}},l)));
 }
 function renderList(){
@@ -546,7 +551,7 @@ function refreshDetail(){
 function drawDetail(){
   const b=S.books.find(x=>x.id===S.openId); if(!b){ closeSheet(); return; }
   const notes=(b.notes||[]).slice().sort((a,c)=>(c.at||0)-(a.at||0));
-  const facts=[['Tình trạng',STATUS[b.status]],['Thể loại',genresOf(b).join(' · ')],['Nhà xuất bản',b.publisher],['Bắt đầu đọc',fmtDate(b.start)],['Đọc xong',fmtDate(b.end)]].filter(f=>f[1]);
+  const facts=[['Tình trạng',STATUS[b.status]],['Thể loại',genresOf(b).join(' · ')],['Nhà xuất bản',b.publisher],['Bắt đầu đọc',fmtDate(b.start)],[endWord(b.status).replace('Ngày ','').replace(/^./,c=>c.toUpperCase()),fmtDate(b.end)]].filter(f=>f[1]);
   let kind='quote';
   const ta=h('textarea',{placeholder:'Chép câu trích hoặc điều rút ra được…','aria-label':'Nội dung ghi chú'});
   const pg=h('input',{type:'text',inputmode:'numeric',placeholder:'Trang (không bắt buộc)','aria-label':'Số trang'});
@@ -572,6 +577,13 @@ function drawDetail(){
     await removeBook(b.id); closeSheet(); toast('Đã xoá'); };
   const nextBtn=b.status==='want'?h('button',{class:'btn pri',type:'button',style:'margin:0 0 6px'},'Bắt đầu đọc'):(b.status==='reading'?h('button',{class:'btn pri',type:'button',style:'margin:0 0 6px'},'Đã đọc xong'):null);
   if(nextBtn) nextBtn.onclick=async()=>{ await saveBook(b.status==='want'?{...b,status:'reading',start:b.start||todayISO()}:{...b,status:'done',end:b.end||todayISO()}); drawDetail(); toast(b.status==='want'?'Chúc đọc vui!':'Chúc mừng đã đọc xong!'); };
+  const moreBtn=b.status==='reading'?h('button',{class:'btn',type:'button',style:'margin:0 0 6px 8px'},'Bỏ dở'):b.status==='want'?h('button',{class:'btn',type:'button',style:'margin:0 0 6px 8px'},'Bỏ qua'):(b.status==='dropped'||b.status==='skipped')?h('button',{class:'btn pri',type:'button',style:'margin:0 0 6px'},b.status==='dropped'?'Đọc tiếp':'Đưa về muốn đọc'):null;
+  if(moreBtn) moreBtn.onclick=async()=>{
+    if(b.status==='reading') await saveBook({...b,status:'dropped',end:todayISO()});
+    else if(b.status==='want') await saveBook({...b,status:'skipped',end:todayISO()});
+    else if(b.status==='dropped') await saveBook({...b,status:'reading',end:''});
+    else await saveBook({...b,status:'want',end:''});
+    drawDetail(); toast('Đã cập nhật'); };
   const memoTa=h('textarea',{placeholder:'Cảm nghĩ riêng, lý do chọn cuốn này, việc muốn làm sau khi đọc…','aria-label':'Ghi chú riêng'}); memoTa.value=b.memo||'';
   const memoSave=h('button',{class:'btn',type:'button'},'Lưu ghi chú riêng');
   memoSave.onclick=async()=>{ memoSave.disabled=true; await saveBook({...b,memo:memoTa.value.trim()}); drawDetail(); toast('Đã lưu ghi chú riêng'); };
@@ -583,7 +595,7 @@ function drawDetail(){
       h('p',{class:'d-author'},b.author||'Chưa có tác giả'),
       b.rating?h('div',{style:'font-size:24px'},starsText(b.rating)):null,
       h('dl',{class:'facts'},facts.flatMap(([k,v])=>[h('dt',null,k),h('dd',null,v)])),
-      S.ro?null:nextBtn,
+      S.ro?null:h('div',null,nextBtn,moreBtn),
       S.ro?null:[h('h2',null,'Ghi chú riêng'),h('p',{class:'src',style:'margin:-4px 0 8px'},'Chỉ mình thấy, không chia sẻ cho bạn bè.'),memoTa,h('div',{class:'actions',style:'margin-top:10px'},memoSave)],
       h('h2',null,'Trích dẫn và bài học ('+notes.length+')'),
       h('div',null,notes.length?notes.map(noteEl):h('p',{class:'sub'},'Chưa có ghi chú nào.')),
@@ -617,7 +629,8 @@ function openForm(book){
   const st=h('select',null,...Object.entries(STATUS).map(([k,v])=>h('option',{value:k,selected:b.status===k},v)));
   const start=h('input',{type:'date',value:b.start||''});
   const end=h('input',{type:'date',value:b.end||''});
-  st.onchange=()=>{ if(st.value==='done'&&!end.value) end.value=todayISO(); if(st.value==='reading'&&!start.value) start.value=todayISO(); };
+  const endLab=h('label',{class:'f'},endWord(b.status));
+  st.onchange=()=>{ endLab.textContent=endWord(st.value); if((st.value==='done'||st.value==='dropped'||st.value==='skipped')&&!end.value) end.value=todayISO(); if(st.value==='reading'&&!start.value) start.value=todayISO(); };
   let rating=b.rating||0;
   const pick=h('div',{class:'star-pick',role:'group','aria-label':'Đánh giá'});
   const drawPick=()=>pick.replaceChildren(...[1,2,3,4,5].map(i=>h('button',{type:'button',class:rating>=i?'':(rating===i-0.5?'half':'off'),'aria-label':i+' sao',onclick:ev=>{
@@ -660,7 +673,7 @@ function openForm(book){
     backBtn(isNew?closeSheet:drawDetail),
     h('h1',{class:'d-title'},isNew?'Thêm sách':'Sửa thông tin'),
     ...f('Tên sách',title),...f('Tác giả',author),h('label',{class:'f'},'Thể loại (chọn được nhiều)'),genreBox,...f('Nhà xuất bản',pub),...f('Tình trạng',st),
-    h('div',{class:'grid2'},h('div',null,...f('Ngày bắt đầu',start)),h('div',null,...f('Ngày đọc xong',end))),
+    h('div',{class:'grid2'},h('div',null,...f('Ngày bắt đầu',start)),h('div',null,endLab,end)),
     h('label',{class:'f'},'Ảnh bìa'), prev, fileIn,
     h('label',{class:'f'},'Đánh giá'), pick,
     h('label',{class:'chk'},priv,'Không chia sẻ cuốn này với bạn bè'), err,
@@ -681,29 +694,39 @@ function periodRange(kind,off){
 }
 function openStats(kind='month',off=0){
   const pr=periodRange(kind,off);
-  const items=S.books.filter(b=>b.status==='done'&&b.end&&b.end>=pr.from&&b.end<=pr.to).sort((a,c)=>c.end.localeCompare(a.end));
+  const inP=b=>{ const d=endDate(b); return d&&d>=pr.from&&d<=pr.to; };
+  const items=S.books.filter(b=>b.status==='done'&&b.end&&inP(b)).sort((a,c)=>c.end.localeCompare(a.end));
+  const drops=S.books.filter(b=>b.status==='dropped'&&inP(b)), skips=S.books.filter(b=>b.status==='skipped'&&inP(b));
   const by={}; for(const b of items){ const gl=genresOf(b); for(const g of (gl.length?gl:['Chưa ghi thể loại'])) (by[g]=by[g]||[]).push(b); }
   const gl=Object.entries(by).sort((a,c)=>c[1].length-a[1].length);
   const rated=items.filter(b=>b.rating); const avg=rated.length?(rated.reduce((n,b)=>n+b.rating,0)/rated.length).toFixed(1).replace('.',','):null;
   const kinds=[['week','Tuần'],['month','Tháng'],['year','Năm']];
+  const total=S.books.length; const cnt=k=>S.books.filter(b=>b.status===k).length;
+  const num=(n,l)=>h('div',null,h('div',{class:'big'},String(n)),h('div',{class:'sub',style:'margin:0'},l));
+  const lst=(arr,word)=>arr.map(b=>h('button',{class:'card',onclick:()=>openDetail(b.id)},
+    h('p',{class:'t'},b.title),h('p',{class:'a'},[b.author,genresOf(b).join(', ')].filter(Boolean).join(' · ')||' '),
+    h('div',{class:'meta'},h('span',null,word+' '+fmtDate(endDate(b))),b.rating?starsText(b.rating):null)));
   openSheet(backBtn(),h('h1',{class:'d-title'},'Thống kê'),
-    h('p',{class:'sub'},'Tính các cuốn đã đọc xong (có ngày đọc xong) trong khoảng thời gian chọn.'),
+    h('h2',{style:'margin-top:4px'},'Tổng quan'),
+    h('div',{style:'margin-bottom:10px'},num(total,'cuốn trong sổ')),
+    total?Object.entries(STATUS).map(([k,l])=>h('div',{class:'gl'},h('div',{class:'n'},h('span',null,l),h('b',null,cnt(k)+' cuốn')),h('div',{class:'bar'},h('i',{style:'width:'+Math.round(cnt(k)/total*100)+'%'})))):h('div',{class:'empty'},'Chưa có cuốn nào trong sổ.'),
+    h('h2',null,'Theo thời gian'),
+    h('p',{class:'sub'},'Tính theo ngày đọc xong, ngày bỏ dở hoặc ngày bỏ qua nằm trong khoảng chọn.'),
     h('div',{class:'seg'},...kinds.map(([k,l])=>h('button',{type:'button',class:'btn'+(k===kind?' pri':''),onclick:()=>openStats(k,0)},l))),
     h('div',{class:'pnav'},
       h('button',{type:'button',class:'btn','aria-label':'Kỳ trước',onclick:()=>openStats(kind,off-1)},'‹'),
       h('div',{class:'lab'},pr.label),
       h('button',{type:'button',class:'btn','aria-label':'Kỳ sau',disabled:off>=0,onclick:()=>openStats(kind,off+1)},'›')),
-    h('div',{style:'display:flex;gap:28px;align-items:flex-end;margin-bottom:8px'},
-      h('div',null,h('div',{class:'big'},String(items.length)),h('div',{class:'sub',style:'margin:0'},'cuốn đã đọc')),
-      avg?h('div',null,h('div',{class:'big'},avg),h('div',{class:'sub',style:'margin:0'},'sao trung bình')):null),
+    h('div',{style:'display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px'},
+      num(items.length,'đã đọc'),num(drops.length,'bỏ dở'),num(skips.length,'bỏ qua'),
+      avg?num(avg,'sao trung bình'):null),
     items.length?[
-      h('h2',null,'Theo thể loại'),
+      h('h2',null,'Theo thể loại (các cuốn đã đọc)'),
       gl.map(([g,arr])=>h('div',{class:'gl'},h('div',{class:'n'},h('span',null,g),h('b',null,arr.length+' cuốn')),h('div',{class:'bar'},h('i',{style:'width:'+Math.round(arr.length/items.length*100)+'%'})))),
-      h('h2',null,'Những cuốn đã đọc'),
-      items.map(b=>h('button',{class:'card',onclick:()=>openDetail(b.id)},
-        h('p',{class:'t'},b.title),h('p',{class:'a'},[b.author,genresOf(b).join(', ')].filter(Boolean).join(' · ')||' '),
-        h('div',{class:'meta'},h('span',null,'Xong '+fmtDate(b.end)),b.rating?starsText(b.rating):null)))
-    ]:h('div',{class:'empty'},'Chưa có cuốn nào đọc xong trong khoảng này.'));
+      h('h2',null,'Những cuốn đã đọc'),lst(items,'Xong')
+    ]:h('div',{class:'empty'},'Chưa có cuốn nào đọc xong trong khoảng này.'),
+    drops.length?[h('h2',null,'Những cuốn bỏ dở'),lst(drops,'Bỏ dở')]:null,
+    skips.length?[h('h2',null,'Những cuốn bỏ qua'),lst(skips,'Bỏ qua')]:null);
 }
 
 /* ---------- nhắc đọc mỗi ngày ---------- */
